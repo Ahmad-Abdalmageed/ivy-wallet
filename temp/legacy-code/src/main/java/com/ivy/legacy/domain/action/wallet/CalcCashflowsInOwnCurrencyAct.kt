@@ -37,12 +37,12 @@ class CalcCashflowsInOwnCurrencyAct @Inject constructor(
             ),
             arg = acc.id,
         )
-        val income = sums[0]
+        val (income, expense, transferIn) = sums
+        val transferOut = sums.last()
         CurrencyCashflow(
             currency = accountCurrency(acc, baseCurrency),
             income = income,
-            // income - expense + transfers in - transfers out
-            cashflow = income - sums[1] + sums[2] - sums[3],
+            cashflow = income - expense + transferIn - transferOut,
         )
     }
 
