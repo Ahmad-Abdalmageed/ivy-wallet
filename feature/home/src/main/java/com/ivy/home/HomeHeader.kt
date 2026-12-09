@@ -445,6 +445,7 @@ private fun ColumnScope.MultiCurrencyCashflow(
             cashflow = selected.cashflow.toDouble(),
             share = selected.shareOfIncome(),
             labelled = true,
+            shareOnNewLine = true,
         )
 
         if (others.isNotEmpty()) {
@@ -470,6 +471,7 @@ private fun ColumnScope.MultiCurrencyCashflow(
                     cashflow = other.cashflow.toDouble(),
                     share = other.shareOfIncome(),
                     labelled = false,
+                    shareOnNewLine = true,
                 )
             }
         }
@@ -495,46 +497,72 @@ private fun Cashflow(
         cashflow = monthlyIncome - monthlyExpenses,
         share = cashflowShareOfIncome(monthlyIncome, monthlyExpenses),
         labelled = true,
+        shareOnNewLine = false,
     )
 }
 
+/**
+ * @param shareOnNewLine puts the "% of income" under the amount instead of next to it, so it
+ * isn't cut off when a "+N" currencies toggle sits on the same line
+ */
 @Composable
 private fun CashflowRow(
     currency: String,
     cashflow: Double,
     share: Double?,
     labelled: Boolean,
+    shareOnNewLine: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val sign = if (cashflow > 0) "+" else ""
-        Text(
-            text = if (labelled) {
-                stringResource(R.string.cashflow, sign, cashflow.format(currency), currency)
-            } else {
-                "$sign${cashflow.format(currency)} $currency"
-            },
-            style = UI.typo.nB2.style(
-                color = if (cashflow < 0) Gray else Green,
-            ),
-        )
-
-        share?.let { value ->
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(
-                    R.string.cashflow_of_income,
-                    formatPercent(value, LocalConfiguration.current.locales[0]),
-                ),
-                style = UI.typo.nC.style(color = Gray),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+    if (shareOnNewLine) {
+        Column(modifier = modifier) {
+            CashflowAmount(currency = currency, cashflow = cashflow, labelled = labelled)
+            share?.let { CashflowShare(share = it) }
+        }
+    } else {
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CashflowAmount(currency = currency, cashflow = cashflow, labelled = labelled)
+            share?.let {
+                Spacer(Modifier.width(8.dp))
+                CashflowShare(share = it)
+            }
         }
     }
+}
+
+@Composable
+private fun CashflowAmount(
+    currency: String,
+    cashflow: Double,
+    labelled: Boolean,
+) {
+    val sign = if (cashflow > 0) "+" else ""
+    Text(
+        text = if (labelled) {
+            stringResource(R.string.cashflow, sign, cashflow.format(currency), currency)
+        } else {
+            "$sign${cashflow.format(currency)} $currency"
+        },
+        style = UI.typo.nB2.style(
+            color = if (cashflow < 0) Gray else Green,
+        ),
+    )
+}
+
+@Composable
+private fun CashflowShare(share: Double) {
+    Text(
+        text = stringResource(
+            R.string.cashflow_of_income,
+            formatPercent(share, LocalConfiguration.current.locales[0]),
+        ),
+        style = UI.typo.nC.style(color = Gray),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
