@@ -27,7 +27,7 @@ class CalcCashflowsInOwnCurrencyAct @Inject constructor(
         // a transfer to the same account is returned both as "from" and "to"
         val trns = accTrnsAct(AccTrnsAct.Input(accountId = acc.id, range = range))
             .distinctBy { it.id }
-        val (income, expense, transferIn, transferOut) = foldTransactions(
+        val sums = foldTransactions(
             transactions = trns,
             valueFunctions = nonEmptyListOf(
                 AccountValueFunctions::income,
@@ -37,10 +37,12 @@ class CalcCashflowsInOwnCurrencyAct @Inject constructor(
             ),
             arg = acc.id,
         )
+        val income = sums[0]
         CurrencyCashflow(
             currency = accountCurrency(acc, baseCurrency),
             income = income,
-            cashflow = income - expense + transferIn - transferOut,
+            // income - expense + transfers in - transfers out
+            cashflow = income - sums[1] + sums[2] - sums[3],
         )
     }
 
