@@ -35,8 +35,11 @@ import com.ivy.legacy.datamodel.temp.toLegacyDomain
 import com.ivy.legacy.domain.action.settings.UpdateSettingsAct
 import com.ivy.legacy.domain.action.viewmodel.home.ShouldHideIncomeAct
 import com.ivy.legacy.domain.action.wallet.CalcAccBalancesInOwnCurrencyAct
+import com.ivy.legacy.domain.action.wallet.CalcCashflowsInOwnCurrencyAct
 import com.ivy.legacy.domain.action.wallet.CurrencyBalance
+import com.ivy.legacy.domain.action.wallet.CurrencyCashflow
 import com.ivy.legacy.domain.action.wallet.balancesByCurrency
+import com.ivy.legacy.domain.action.wallet.cashflowsByCurrency
 import com.ivy.legacy.utils.dateNowUTC
 import com.ivy.legacy.utils.ioThread
 import com.ivy.navigation.BalanceScreen
@@ -79,6 +82,7 @@ class HomeViewModel @Inject constructor(
     private val calcIncomeExpenseAct: CalcIncomeExpenseAct,
     private val calcWalletBalanceAct: CalcWalletBalanceAct,
     private val calcAccBalancesInOwnCurrencyAct: CalcAccBalancesInOwnCurrencyAct,
+    private val calcCashflowsInOwnCurrencyAct: CalcCashflowsInOwnCurrencyAct,
     private val settingsAct: SettingsAct,
     private val accountsAct: AccountsAct,
     private val categoryRepository: CategoryRepository,
@@ -112,6 +116,7 @@ class HomeViewModel @Inject constructor(
     private var stats by mutableStateOf(IncomeExpensePair.zero())
     private var balance by mutableStateOf(BigDecimal.ZERO)
     private var balanceByCurrency by mutableStateOf<ImmutableList<CurrencyBalance>>(persistentListOf())
+    private var cashflowByCurrency by mutableStateOf<ImmutableList<CurrencyCashflow>>(persistentListOf())
     private var buffer by mutableStateOf(
         BufferInfo(
             amount = BigDecimal.ZERO,
@@ -153,6 +158,7 @@ class HomeViewModel @Inject constructor(
             stats = getStats(),
             balance = getBalance(),
             balanceByCurrency = getBalanceByCurrency(),
+            cashflowByCurrency = getCashflowByCurrency(),
             buffer = getBuffer(),
             upcoming = getUpcoming(),
             overdue = getOverdue(),
@@ -207,6 +213,11 @@ class HomeViewModel @Inject constructor(
     @Composable
     private fun getBalanceByCurrency(): ImmutableList<CurrencyBalance> {
         return balanceByCurrency
+    }
+
+    @Composable
+    private fun getCashflowByCurrency(): ImmutableList<CurrencyCashflow> {
+        return cashflowByCurrency
     }
 
     @Composable
@@ -347,6 +358,16 @@ class HomeViewModel @Inject constructor(
         balanceByCurrency = balancesByCurrency(
             accountBalances = calcAccBalancesInOwnCurrencyAct(
                 CalcAccBalancesInOwnCurrencyAct.Input(baseCurrency = settings.baseCurrency)
+            ),
+            selectedCurrency = settings.baseCurrency,
+        ).toImmutableList()
+        cashflowByCurrency = cashflowsByCurrency(
+            accountCashflows = calcCashflowsInOwnCurrencyAct(
+                CalcCashflowsInOwnCurrencyAct.Input(
+                    baseCurrency = settings.baseCurrency,
+                    accounts = accounts,
+                    range = timeRange,
+                )
             ),
             selectedCurrency = settings.baseCurrency,
         ).toImmutableList()

@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +46,7 @@ import com.ivy.design.l0_system.style
 import com.ivy.design.utils.thenIf
 import com.ivy.legacy.data.model.TimePeriod
 import com.ivy.legacy.domain.action.wallet.CurrencyBalance
+import com.ivy.legacy.domain.action.wallet.CurrencyCashflow
 import com.ivy.legacy.ivyWalletCtx
 import com.ivy.legacy.ui.component.transaction.TransactionsDividerLine
 import com.ivy.legacy.utils.clickableNoIndication
@@ -237,6 +239,7 @@ fun CashFlowInfo(
     onHiddenBalanceClick: () -> Unit,
     modifier: Modifier = Modifier,
     otherBalances: ImmutableList<CurrencyBalance> = persistentListOf(),
+    cashflowByCurrency: ImmutableList<CurrencyCashflow> = persistentListOf(),
 ) {
     Column(
         modifier = modifier
@@ -268,6 +271,15 @@ fun CashFlowInfo(
             hideIncome = hideIncome,
             onHiddenIncomeClick = onHiddenIncomeClick
         )
+
+        if (cashflowByCurrency.size > 1) {
+            MultiCurrencyCashflow(
+                currency = currency,
+                cashflowByCurrency = cashflowByCurrency,
+                hideBalance = hideBalance,
+            )
+            return@Column
+        }
 
         val cashflow = monthlyIncome - monthlyExpenses
         if (cashflow != 0.0 && !hideBalance) {
@@ -358,6 +370,7 @@ private fun OtherCurrenciesToggle(
     count: Int,
     expanded: Boolean,
     onClick: () -> Unit,
+    testTag: String = "home_balance_other_currencies",
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -370,7 +383,7 @@ private fun OtherCurrenciesToggle(
             .background(UI.colors.medium)
             .clickable(onClick = onClick)
             .padding(start = 12.dp, end = 4.dp)
-            .testTag("home_balance_other_currencies"),
+            .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!expanded) {
@@ -392,6 +405,83 @@ private fun OtherCurrenciesToggle(
     }
 }
 
+/**
+ * With accounts in several currencies: a hint that the Income/Expenses cards are converted, then
+ * the cashflow of the selected currency (transfers / conversions count) with the other
+ * currencies folded behind a "+N" toggle. Each currency stays in its own currency, not exchanged.
+ */
+@Composable
+private fun ColumnScope.MultiCurrencyCashflow(
+    currency: String,
+    cashflowByCurrency: ImmutableList<CurrencyCashflow>,
+    hideBalance: Boolean,
+) {
+    Spacer(Modifier.height(8.dp))
+    Text(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        text = stringResource(R.string.income_expenses_converted, currency),
+        style = UI.typo.nC.style(color = Gray),
+    )
+
+    if (hideBalance || cashflowByCurrency.all { it.cashflow.signum() == 0 }) {
+        Spacer(Modifier.height(16.dp))
+        return
+    }
+
+    var othersExpanded by rememberSaveable { mutableStateOf(false) }
+    val selected = cashflowByCurrency.first()
+    val others = cashflowByCurrency.drop(1)
+
+    Spacer(Modifier.height(8.dp))
+    Row(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CashflowRow(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .testTag("home_cashflow"),
+            currency = selected.currency,
+            cashflow = selected.cashflow.toDouble(),
+            share = selected.shareOfIncome(),
+            labelled = true,
+        )
+
+        if (others.isNotEmpty()) {
+            Spacer(Modifier.width(8.dp))
+
+            OtherCurrenciesToggle(
+                count = others.size,
+                expanded = othersExpanded,
+                onClick = { othersExpanded = !othersExpanded },
+                testTag = "home_cashflow_other_currencies",
+            )
+        }
+    }
+
+    AnimatedVisibility(visible = othersExpanded && others.isNotEmpty()) {
+        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+            others.forEach { other ->
+                Spacer(Modifier.height(4.dp))
+
+                CashflowRow(
+                    modifier = Modifier.testTag("home_cashflow_${other.currency}"),
+                    currency = other.currency,
+                    cashflow = other.cashflow.toDouble(),
+                    share = other.shareOfIncome(),
+                    labelled = false,
+                )
+            }
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+}
+
+private fun CurrencyCashflow.shareOfIncome(): Double? = cashflowShareOfIncome(
+    income = income.toDouble(),
+    expenses = (income - cashflow).toDouble(),
+)
+
 @Composable
 private fun Cashflow(
     currency: String,
@@ -399,29 +489,45 @@ private fun Cashflow(
     monthlyExpenses: Double,
     modifier: Modifier = Modifier,
 ) {
-    val cashflow = monthlyIncome - monthlyExpenses
-    Row(
+    CashflowRow(
         modifier = modifier.padding(horizontal = 24.dp),
+        currency = currency,
+        cashflow = monthlyIncome - monthlyExpenses,
+        share = cashflowShareOfIncome(monthlyIncome, monthlyExpenses),
+        labelled = true,
+    )
+}
+
+@Composable
+private fun CashflowRow(
+    currency: String,
+    cashflow: Double,
+    share: Double?,
+    labelled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val sign = if (cashflow > 0) "+" else ""
         Text(
-            text = stringResource(
-                R.string.cashflow,
-                (if (cashflow > 0) "+" else ""),
-                cashflow.format(currency),
-                currency,
-            ),
+            text = if (labelled) {
+                stringResource(R.string.cashflow, sign, cashflow.format(currency), currency)
+            } else {
+                "$sign${cashflow.format(currency)} $currency"
+            },
             style = UI.typo.nB2.style(
                 color = if (cashflow < 0) Gray else Green,
             ),
         )
 
-        cashflowShareOfIncome(monthlyIncome, monthlyExpenses)?.let { share ->
+        share?.let { value ->
             Spacer(Modifier.width(8.dp))
             Text(
                 text = stringResource(
                     R.string.cashflow_of_income,
-                    formatPercent(share, LocalConfiguration.current.locales[0]),
+                    formatPercent(value, LocalConfiguration.current.locales[0]),
                 ),
                 style = UI.typo.nC.style(color = Gray),
                 maxLines = 1,

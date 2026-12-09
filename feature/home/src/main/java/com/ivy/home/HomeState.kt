@@ -9,6 +9,7 @@ import com.ivy.legacy.data.BufferInfo
 import com.ivy.legacy.data.LegacyDueSection
 import com.ivy.legacy.data.model.TimePeriod
 import com.ivy.legacy.domain.action.wallet.CurrencyBalance
+import com.ivy.legacy.domain.action.wallet.CurrencyCashflow
 import com.ivy.wallet.domain.pure.data.IncomeExpensePair
 import kotlinx.collections.immutable.ImmutableList
 import java.math.BigDecimal
@@ -27,6 +28,8 @@ data class HomeState(
     val balance: BigDecimal,
     /** Selected currency first, then the others; each in its own currency, not exchanged. */
     val balanceByCurrency: ImmutableList<CurrencyBalance>,
+    /** Selected currency first, then the others; transfers (conversions) count, not exchanged. */
+    val cashflowByCurrency: ImmutableList<CurrencyCashflow>,
 
     val buffer: BufferInfo,
 
