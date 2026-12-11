@@ -43,6 +43,8 @@ import com.ivy.legacy.data.LegacyDueSection
 import com.ivy.legacy.data.model.MainTab
 import com.ivy.legacy.data.model.Month
 import com.ivy.legacy.data.model.TimePeriod
+import com.ivy.legacy.domain.action.wallet.CurrencyBalance
+import com.ivy.legacy.domain.action.wallet.CurrencyCashflow
 import com.ivy.legacy.ivyWalletCtx
 import com.ivy.legacy.ui.component.transaction.TransactionsDividerLine
 import com.ivy.legacy.ui.component.transaction.transactions
@@ -165,6 +167,7 @@ fun BoxWithConstraintsScope.HomeUi(
                 onEvent(HomeEvent.SetExpanded(it))
             },
             balanceByCurrency = uiState.balanceByCurrency,
+            cashflowByCurrency = uiState.cashflowByCurrency,
             onOpenMoreMenu = {
                 setMoreMenuExpanded(true)
             },
@@ -296,6 +299,7 @@ fun HomeLazyColumn(
     upcoming: LegacyDueSection,
     overdue: LegacyDueSection,
     balanceByCurrency: ImmutableList<CurrencyBalance>,
+    cashflowByCurrency: ImmutableList<CurrencyCashflow>,
     stats: IncomeExpensePair,
     history: ImmutableList<TransactionHistoryItem>,
 
@@ -345,6 +349,7 @@ fun HomeLazyColumn(
                 currency = baseData.baseCurrency,
                 balance = (balanceByCurrency.firstOrNull()?.amount ?: BigDecimal.ZERO).toDouble(),
                 otherBalances = balanceByCurrency.drop(1).toImmutableList(),
+                cashflowByCurrency = cashflowByCurrency,
 
                 hideBalance = hideBalance,
 
@@ -414,6 +419,7 @@ private fun BoxWithConstraintsScope.PreviewHomeTab(isDark: Boolean = false) {
                 ),
                 balance = BigDecimal.ZERO,
                 balanceByCurrency = persistentListOf(),
+                cashflowByCurrency = persistentListOf(),
                 buffer = BufferInfo(
                     amount = BigDecimal.ZERO,
                     bufferDiff = BigDecimal.ZERO,
