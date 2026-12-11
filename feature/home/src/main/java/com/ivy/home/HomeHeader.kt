@@ -409,6 +409,7 @@ private fun OtherCurrenciesToggle(
  * With accounts in several currencies: a hint that the Income/Expenses cards are converted, then
  * the cashflow of the selected currency (transfers / conversions count) with the other
  * currencies folded behind a "+N" toggle. Each currency stays in its own currency, not exchanged.
+ * Only the selected currency shows its "% of income".
  */
 @Composable
 private fun ColumnScope.MultiCurrencyCashflow(
@@ -469,7 +470,9 @@ private fun ColumnScope.MultiCurrencyCashflow(
                     modifier = Modifier.testTag("home_cashflow_${other.currency}"),
                     currency = other.currency,
                     cashflow = other.cashflow.toDouble(),
-                    share = other.shareOfIncome(),
+                    // money in other currencies mostly arrives by conversion, which isn't
+                    // income, so a share of their (tiny) income is meaningless
+                    share = null,
                     labelled = false,
                     shareOnNewLine = true,
                 )
