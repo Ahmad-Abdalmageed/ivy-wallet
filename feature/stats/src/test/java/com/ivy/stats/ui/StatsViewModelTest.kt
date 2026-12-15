@@ -24,6 +24,7 @@ import com.ivy.stats.domain.expense
 import com.ivy.stats.domain.income
 import com.ivy.stats.domain.rate
 import com.ivy.stats.domain.tag
+import com.ivy.stats.domain.transfer
 import com.ivy.ui.FormatMoneyUseCase
 import com.ivy.ui.testing.ComposeViewModelTest
 import com.ivy.ui.testing.runTest
@@ -63,6 +64,8 @@ class StatsViewModelTest : ComposeViewModelTest() {
         expense(5.0, cash, LocalDate.of(2026, 6, 1)),
         income(100.0, cash, LocalDate.of(2026, 10, 3)),
         income(40.0, bank, LocalDate.of(2026, 9, 1)),
+        // 10 USD converted to 5 EUR; not counted as income or expense
+        transfer(from = bank, amount = 10.0, to = cash, toAmount = 5.0, date = LocalDate.of(2026, 10, 4)),
     )
 
     private lateinit var viewModel: StatsViewModel
@@ -222,14 +225,16 @@ class StatsViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
-    fun `shows the cashflow as a share of income`() {
+    fun `shows the cashflow of the EUR accounts as a share of their income`() {
         viewModel.runTest(events = listOf(StatsEvent.OnMetricSelect(StatsMetric.Cashflow))) {
-            bars.map { it.amount } shouldBe listOf("–", "–", "–", "–", "50%", "90%")
+            // June: -5 EUR without EUR income; September: only USD; October: 100 - 10 + 5 converted in
+            bars.map { it.amount } shouldBe listOf("–", "-5 EUR", "–", "–", "–", "95% · +95 EUR")
             bars.last().fraction shouldBe 1f
-            // (120 - 25) / 120
-            total shouldBe "79.2%"
-            average shouldBe "70%"
+            // (100 - 10 - 5 + 5) / 100
+            total shouldBe "90% · +90 EUR"
+            average shouldBe "95%"
             highest?.month shouldBe YearMonth.of(2026, 10)
+            missingRates shouldBe emptyList()
         }
     }
 

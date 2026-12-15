@@ -366,21 +366,22 @@ class StatsViewModel @Inject constructor(
         bars = result.months.zip(values) { month, value ->
             MonthBar(
                 month = month.month,
-                amount = format(value, metric, currency, shorten = false),
+                amount = if (metric == StatsMetric.Cashflow) {
+                    cashflowAmount(value, month.currencyCashflow, currency)
+                } else {
+                    format(value, metric, currency, shorten = false)
+                },
                 shortAmount = format(value, metric, currency = null, shorten = true),
                 fraction = if (max == null || value == null) 0f else (value / max).toFloat(),
             )
         }.toImmutableList()
         if (metric == StatsMetric.Cashflow) {
             val shares = values.filterNotNull()
-            total = format(
-                cashflowShare(
-                    income = result.months.sumOf { it.income },
-                    expenses = result.months.sumOf { it.expenses },
-                ),
-                metric,
-                currency,
-                shorten = false,
+            val cashflow = result.months.sumOf { it.currencyCashflow }
+            total = cashflowAmount(
+                share = cashflowShare(cashflow = cashflow, income = result.months.sumOf { it.currencyIncome }),
+                cashflow = cashflow,
+                currency = currency,
             )
             average = format(shares.takeIf { it.isNotEmpty() }?.average(), metric, currency, shorten = false)
         } else {
@@ -388,7 +389,25 @@ class StatsViewModel @Inject constructor(
             total = format(sum, metric, currency, shorten = false)
             average = format(sum / result.months.size.coerceAtLeast(1), metric, currency, shorten = false)
         }
-        missingRates = result.missingRates.map(AssetCode::code).sorted().toImmutableList()
+        // the cashflow isn't exchanged, so missing rates don't affect it
+        missingRates = if (metric == StatsMetric.Cashflow) {
+            persistentListOf()
+        } else {
+            result.missingRates.map(AssetCode::code).sorted().toImmutableList()
+        }
+    }
+
+    /**
+     * @return e.g. "70% · +700 USD", or only the amount without income in [currency]
+     */
+    private suspend fun cashflowAmount(share: Double?, cashflow: Double, currency: AssetCode): String {
+        val sign = if (cashflow > 0.0) "+" else ""
+        val amount = "$sign${formatAmount(cashflow, currency, shorten = false)}"
+        return when {
+            share != null -> "${percentFormat.format(share)} · $amount"
+            cashflow != 0.0 -> amount
+            else -> NO_VALUE
+        }
     }
 
     /**
