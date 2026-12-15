@@ -578,6 +578,7 @@
     <string name="stats_cashflow">Cashflow</string>
     <string name="stats_title_income">Monthly income</string>
     <string name="stats_title_cashflow">Cashflow as % of income</string>
+    <string name="stats_cashflow_currency_info">Cashflow counts only %1$s accounts, without exchange. Money converted into or out of %1$s counts; other currencies don\'t.</string>
     <string name="stats_no_income">No income in this period</string>
     <string name="stats_overall">Overall</string>
 </resources>

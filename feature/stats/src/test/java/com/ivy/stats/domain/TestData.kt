@@ -12,6 +12,7 @@ import com.ivy.data.model.Tag
 import com.ivy.data.model.TagId
 import com.ivy.data.model.TransactionId
 import com.ivy.data.model.TransactionMetadata
+import com.ivy.data.model.Transfer
 import com.ivy.data.model.primitive.AssetCode
 import com.ivy.data.model.primitive.ColorInt
 import com.ivy.data.model.primitive.NotBlankTrimmedString
@@ -84,6 +85,29 @@ fun expense(
     tags = tags.map(Tag::id),
     value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
     account = account.id,
+)
+
+@Suppress("LongParameterList")
+fun transfer(
+    from: Account,
+    amount: Double,
+    to: Account,
+    toAmount: Double,
+    date: LocalDate,
+    category: Category? = null,
+): Transfer = Transfer(
+    id = TransactionId(UUID.randomUUID()),
+    title = null,
+    description = null,
+    category = category?.id,
+    time = date.atTime(12, 0).toInstant(Zone),
+    settled = true,
+    metadata = metadata,
+    tags = emptyList(),
+    fromAccount = from.id,
+    fromValue = PositiveValue(PositiveDouble.unsafe(amount), from.asset),
+    toAccount = to.id,
+    toValue = PositiveValue(PositiveDouble.unsafe(toAmount), to.asset),
 )
 
 fun income(amount: Double, account: Account, date: LocalDate): Income = Income(

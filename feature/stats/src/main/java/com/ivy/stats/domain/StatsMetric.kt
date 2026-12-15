@@ -7,23 +7,25 @@ enum class StatsMetric {
     Expenses,
     Income,
 
-    /** The share of the income left after expenses, e.g. 0.955 for 95.5%. */
+    /**
+     * The share of the chosen currency's income still in that currency, e.g. 0.955 for 95.5%:
+     * [MonthTotal.currencyCashflow] / [MonthTotal.currencyIncome], not exchanged.
+     */
     Cashflow,
 }
 
 /**
- * @return the month's expenses or income, or for [StatsMetric.Cashflow] the share of its income
- * left after expenses, null when it had no income
+ * @return the month's expenses or income, or for [StatsMetric.Cashflow] the share of the chosen
+ * currency's income still in that currency, null when it had no income in that currency
  */
 fun StatsMetric.valueOf(total: MonthTotal): Double? = when (this) {
     StatsMetric.Expenses -> total.expenses
     StatsMetric.Income -> total.income
-    StatsMetric.Cashflow -> cashflowShare(income = total.income, expenses = total.expenses)
+    StatsMetric.Cashflow -> cashflowShare(cashflow = total.currencyCashflow, income = total.currencyIncome)
 }
 
 /**
- * @return (income - expenses) / income, negative when more was spent than earned,
- * or null without income
+ * @return cashflow / income, negative when more left than came in, or null without income
  */
-fun cashflowShare(income: Double, expenses: Double): Double? =
-    if (income > 0.0) (income - expenses) / income else null
+fun cashflowShare(cashflow: Double, income: Double): Double? =
+    if (income > 0.0) cashflow / income else null

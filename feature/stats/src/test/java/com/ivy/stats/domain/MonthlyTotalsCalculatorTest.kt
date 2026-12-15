@@ -124,4 +124,83 @@ class MonthlyTotalsCalculatorTest {
         result.missingRates shouldBe setOf(AssetCode.unsafe("XAU"))
         result.months[1].expenses shouldBe 0.0
     }
+
+    @Test
+    fun `cashflow of the chosen currency counts conversions, without exchange`() {
+        // August: salary 1000 USD, 300 USD converted to 150 EUR, 100 EUR spent
+        val august = LocalDate.of(2026, 8, 10)
+        val result = calculator.calculate(
+            transactions = listOf(
+                income(1000.0, bank, august),
+                transfer(from = bank, amount = 300.0, to = cash, toAmount = 150.0, date = august),
+                expense(100.0, cash, august),
+            ),
+            filter = everything,
+            period = period,
+            currency = AssetCode.USD,
+            converter = converter,
+            zone = Zone,
+        )
+
+        result.months[0].currencyIncome shouldBe 1000.0
+        result.months[0].currencyCashflow shouldBe 700.0
+        // spending EUR doesn't change the USD cashflow; income and expenses are still exchanged
+        result.months[0].income shouldBe 1000.0
+        result.months[0].expenses shouldBe 200.0
+    }
+
+    @Test
+    fun `cashflow in the other currency`() {
+        val august = LocalDate.of(2026, 8, 10)
+        val result = calculator.calculate(
+            transactions = listOf(
+                transfer(from = bank, amount = 300.0, to = cash, toAmount = 150.0, date = august),
+                expense(100.0, cash, august),
+            ),
+            filter = everything,
+            period = period,
+            currency = AssetCode.EUR,
+            converter = converter,
+            zone = Zone,
+        )
+
+        result.months[0].currencyIncome shouldBe 0.0
+        result.months[0].currencyCashflow shouldBe 50.0
+    }
+
+    @Test
+    fun `transfers between accounts of the same currency cancel out`() {
+        val wallet = account("Wallet", "USD")
+        val august = LocalDate.of(2026, 8, 10)
+        val result = calculator.calculate(
+            transactions = listOf(
+                income(100.0, bank, august),
+                transfer(from = bank, amount = 40.0, to = wallet, toAmount = 40.0, date = august),
+            ),
+            filter = everything.copy(accounts = everything.accounts + wallet.id),
+            period = period,
+            currency = AssetCode.USD,
+            converter = converter,
+            zone = Zone,
+        )
+
+        result.months[0].currencyCashflow shouldBe 100.0
+    }
+
+    @Test
+    fun `a transfer from an unselected account counts as money in`() {
+        val august = LocalDate.of(2026, 8, 10)
+        val result = calculator.calculate(
+            transactions = listOf(
+                transfer(from = bank, amount = 300.0, to = cash, toAmount = 150.0, date = august),
+            ),
+            filter = everything.copy(accounts = setOf(cash.id)),
+            period = period,
+            currency = AssetCode.EUR,
+            converter = converter,
+            zone = Zone,
+        )
+
+        result.months[0].currencyCashflow shouldBe 150.0
+    }
 }
